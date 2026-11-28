@@ -37,6 +37,21 @@ export async function POST(req: Request) {
     const settings = await getPremiumSettings();
     const client = db();
 
+    /* A premium plan is digital: there is no delivery at which cash could be
+       collected. `cod` used to create an ACTIVE subscription here, i.e. free
+       premium for anyone who sent that string. */
+    if (method === "cod") {
+      return fail("প্রিমিয়াম প্ল্যানে ক্যাশ অন ডেলিভারি চলে না — অনলাইন পেমেন্ট বেছে নিন", 422);
+    }
+    const { data: paymentMethod, error: methodError } = await client
+      .from("payment_methods")
+      .select("code")
+      .eq("code", method)
+      .eq("is_active", true)
+      .maybeSingle();
+    if (methodError) throw methodError;
+    if (!paymentMethod) return fail("এই পেমেন্ট মাধ্যমটি এখন বন্ধ আছে — অন্য একটি বেছে নিন", 422);
+
     // One open subscription at a time — a pending row from an abandoned
     // checkout would otherwise stack up.
     const { data: pending } = await client
@@ -74,7 +89,7 @@ export async function POST(req: Request) {
         plan_id: plan.id,
         plan_name_bn: plan.name_bn,
         tier: plan.tier,
-        status: method === "cod" ? "active" : "pending",
+        status: "pending",
         amount: plan.price,
         payment_method: method,
         platform: "web",
@@ -88,11 +103,6 @@ export async function POST(req: Request) {
       .single();
 
     if (error) throw error;
-
-    if (method === "cod") {
-      await activateUser(user.id, expires);
-      return created({ subscription: sub, redirect: null, simulated: false, expiresAt: expires.toISOString() });
-    }
 
     /* Section A: premium purchases use the SAME manual verification flow as
        orders. The row stays `pending` until an admin approves the TrxID, which
@@ -108,15 +118,6 @@ export async function POST(req: Request) {
   } catch (error) {
     return handleError(error);
   }
-}
-
-/** Flip the user's role + premium_until so middleware and headers agree. */
-async function activateUser(userId: string, until: Date) {
-  await db()
-    .from("profiles")
-    .update({ role: "premium", premium_until: until.toISOString() })
-    .eq("id", userId)
-    .neq("role", "admin");
 }
 
 export async function GET() {

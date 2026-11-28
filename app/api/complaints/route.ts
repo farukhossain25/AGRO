@@ -212,7 +212,7 @@ async function notifyComplaint(complaintId: string, ticketNo: string, problemTyp
           kind: "order",
           title: `নতুন অভিযোগ — ${label}`,
           body: `${name} · অর্ডার ${orderNo} · টিকিট ${ticketNo}`,
-          link: `/seller/complaints`,
+          link: `/seller/reviews`,
           meta: { complaintId, ticketNo },
           push: true,
         });

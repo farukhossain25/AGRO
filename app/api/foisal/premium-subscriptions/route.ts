@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { clientIp, fail, handleError, ok, requirePermission } from "@/lib/api";
 import { diffOf, recordAudit } from "@/lib/audit";
 import { notify } from "@/lib/notify";
+import { grantPremiumProfile, premiumTermBase } from "@/lib/premium";
 
 export const dynamic = "force-dynamic";
 
@@ -126,8 +127,7 @@ export async function PATCH(req: Request) {
       const durationDays = Number(plan?.duration_days) > 0 ? Number(plan?.duration_days) : 30;
 
       /* Extend a live plan; do not add a new term to a lapsed one. */
-      const base =
-        before.expires_at && new Date(before.expires_at) > now ? new Date(before.expires_at) : now;
+      const base = await premiumTermBase(before.user_id, before.id);
       const expires = new Date(base.getTime() + durationDays * DAY);
 
       const { data: updated, error } = await client
@@ -150,11 +150,7 @@ export async function PATCH(req: Request) {
       if (error) throw error;
       if (!updated) return ok({ already: true });
 
-      await client
-        .from("profiles")
-        .update({ role: "premium", premium_until: expires.toISOString() })
-        .eq("id", before.user_id)
-        .neq("role", "admin");
+      await grantPremiumProfile(before.user_id, expires);
 
       await recordAudit({
         actor,

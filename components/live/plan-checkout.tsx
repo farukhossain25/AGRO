@@ -17,7 +17,7 @@ import type { PremiumPlan } from "@/lib/types";
 const METHODS = [
   { id: "bkash", label: "bKash", icon: "🟣", note: "সবচেয়ে জনপ্রিয়" },
   { id: "nagad", label: "Nagad", icon: "🟠", note: "" },
-  { id: "sslcommerz", label: "কার্ড / SSLCommerz", icon: "💳", note: "ভিসা, মাস্টারকার্ড" },
+  { id: "rocket", label: "Rocket", icon: "🟪", note: "" },
 ] as const;
 
 export function PlanCheckout({

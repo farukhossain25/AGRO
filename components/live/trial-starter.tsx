@@ -36,7 +36,7 @@ export function TrialStarter() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/premium/state", { cache: "no-store" });
+      const res = await fetch("/api/premium/trial", { cache: "no-store" });
       const json = await res.json();
       if (json?.ok) {
         const data = json.data as State;

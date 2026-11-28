@@ -164,7 +164,7 @@ export async function POST(req: Request, ctx: Ctx) {
               kind: "order",
               title: `অভিযোগ #${auth.complaint.ticket_no} — গ্রাহকের বার্তা`,
               body: text.slice(0, 120),
-              link: `/seller/complaints`,
+              link: `/seller/reviews`,
               meta: { complaintId: id },
               push: true,
             });

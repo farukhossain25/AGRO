@@ -6,7 +6,7 @@ import { resolvePremiumState, startTrial, getPremiumSettings } from "@/lib/premi
 export const dynamic = "force-dynamic";
 
 /**
- * GET  /api/premium/state   → entitlement for the current visitor
+ * GET  /api/premium/trial   → entitlement for the current visitor
  * POST /api/premium/trial   → start the one-time free trial
  */
 

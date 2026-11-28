@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { fail, handleError, limitGuard, ok, requireUser } from "@/lib/api";
 import { notify } from "@/lib/notify";
+import { grantPremiumProfile, premiumTermBase } from "@/lib/premium";
 
 export const dynamic = "force-dynamic";
 
@@ -65,10 +66,8 @@ export async function POST(req: Request) {
 
     const now = new Date();
     /* Extend an existing live plan; do not add the new term to a lapsed one. */
-    const expires =
-      sub.expires_at && new Date(sub.expires_at) > now
-        ? new Date(new Date(sub.expires_at).getTime() + durationDays * 86_400_000)
-        : new Date(now.getTime() + durationDays * 86_400_000);
+    const base = await premiumTermBase(sub.user_id, sub.id);
+    const expires = new Date(base.getTime() + durationDays * 86_400_000);
 
     const { data: updated, error: updateError } = await client
       .from("user_subscriptions")
@@ -84,11 +83,7 @@ export async function POST(req: Request) {
 
     if (updateError) throw updateError;
 
-    await client
-      .from("profiles")
-      .update({ role: "premium", premium_until: expires.toISOString() })
-      .eq("id", sub.user_id)
-      .neq("role", "admin");
+    await grantPremiumProfile(sub.user_id, expires);
 
     await notify({
       userId: sub.user_id,
@@ -106,29 +101,15 @@ export async function POST(req: Request) {
   }
 }
 
-/** GET /api/premium/activate?subNo=... — the sandbox redirect lands here. */
+/**
+ * GET /api/premium/activate?subNo=... — old sandbox redirect target.
+ *
+ * It must never change anything: it used to call POST with the visitor's
+ * cookies, so a customer could activate their own unpaid plan just by getting a
+ * signed-in admin to open a link.
+ */
 export async function GET(req: Request) {
-  const url = new URL(req.url);
-  const subNo = url.searchParams.get("subNo");
-  const ok2 = url.searchParams.get("ok") === "1";
-
-  if (!ok2) return NextResponse.redirect(new URL("/live/plans?failed=1", req.url));
-
-  if (subNo) {
-    try {
-      await POST(
-        new Request(url.toString(), {
-          method: "POST",
-          headers: req.headers,
-          body: JSON.stringify({ subNo }),
-        })
-      );
-    } catch {
-      /* fall through to the page which will show the status */
-    }
-  }
-
-  return NextResponse.redirect(new URL(`/live/plans?activated=${encodeURIComponent(subNo ?? "")}`, req.url));
+  return NextResponse.redirect(new URL("/live/plans", req.url));
 }
 
 export async function DELETE(req: Request) {

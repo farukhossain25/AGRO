@@ -215,6 +215,13 @@ export async function PATCH(req: Request) {
           app_metadata: { role: body.role },
         });
       }
+      // lift the ban again, or a reactivated teammate can never sign in
+      if (body.is_active === true) {
+        const { error: unbanError } = await admin.auth.admin.updateUserById(body.userId, {
+          ban_duration: "none",
+        });
+        if (unbanError) return fail(`অ্যাকাউন্ট চালু হয়েছে কিন্তু লগইন খোলা যায়নি: ${unbanError.message}`, 502);
+      }
       if (body.is_active === false) {
         try {
           await admin.auth.admin.updateUserById(body.userId, { ban_duration: "876000h" });
