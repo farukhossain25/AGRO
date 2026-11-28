@@ -64,6 +64,13 @@ export async function PATCH(req: Request) {
     }
     if (!Object.keys(patch).length) return fail("আপডেট করার কিছু নেই", 422);
 
+    /* order_cancel() has already put the stock, coupon and wallet money back.
+       Moving that order forward again would ship goods that were never
+       re-reserved or paid for. */
+    if (before.status === "cancelled" && !rejecting && patch.status !== "cancelled") {
+      return fail("বাতিল হওয়া অর্ডার আর বদলানো যায় না — নতুন অর্ডার তৈরি করুন", 409);
+    }
+
     /* ---------------------------------------------------------------------
        Cancelling is NOT a status update any more.
        ---------------------------------------------------------------------

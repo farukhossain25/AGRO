@@ -220,7 +220,7 @@ export async function POST(req: Request) {
         kind: "system",
         title: "আপনার চ্যাটে সাড়া পাওয়া গেছে",
         body: `${result.claimed_by_name ?? "আমাদের টিম"} আপনার প্রশ্নটি নিয়েছেন — এখনই উত্তর দিচ্ছেন।`,
-        link: "/support",
+        link: "/contact",
       }).catch(() => {});
 
       return ok({ claimed_by: user.id, claimed_by_name: result.claimed_by_name ?? displayName(user) });
@@ -262,7 +262,7 @@ export async function POST(req: Request) {
         kind: "system",
         title: "নতুন বার্তা — বিশ্বাস এগ্রো",
         body: clean.slice(0, 120),
-        link: "/support",
+        link: "/contact",
       }).catch(() => {});
 
       return ok({ message });

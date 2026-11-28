@@ -234,6 +234,43 @@ export async function startTrial(opts: {
   return data;
 }
 
+/**
+ * Mirror a paid plan onto the profile. The `role` is only changed for an
+ * ordinary customer: writing "premium" over seller/staff/manager used to strip
+ * their panel access the moment they bought a plan.
+ */
+export async function grantPremiumProfile(userId: string, until: Date) {
+  const premium_until = until.toISOString();
+  const { error } = await db().from("profiles").update({ premium_until }).eq("id", userId);
+  if (error) throw error;
+  const { error: roleError } = await db()
+    .from("profiles")
+    .update({ role: "premium" })
+    .eq("id", userId)
+    .eq("role", "customer");
+  if (roleError) throw roleError;
+}
+
+/**
+ * The date a newly approved term starts counting from: the end of whatever the
+ * customer already has live, otherwise now. The pending row itself is excluded —
+ * its provisional expires_at must not be added to the term a second time.
+ */
+export async function premiumTermBase(userId: string, pendingId: string): Promise<Date> {
+  const { data, error } = await db()
+    .from("user_subscriptions")
+    .select("expires_at")
+    .eq("user_id", userId)
+    .in("status", ["active", "grace"])
+    .neq("id", pendingId)
+    .order("expires_at", { ascending: false })
+    .limit(1);
+  if (error) throw error;
+  const now = new Date();
+  const current = data?.[0]?.expires_at ? new Date(data[0].expires_at) : null;
+  return current && current > now ? current : now;
+}
+
 /** Housekeeping: expire trials, subscriptions and reminder flags. */
 export async function sweepExpired(): Promise<{ subs: number; trials: number }> {
   const client = db();

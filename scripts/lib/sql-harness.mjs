@@ -123,6 +123,9 @@ const CHAIN_FILES = [
   "31_security_reliability_fixes.sql",
   "32_team_permission_console.sql",
   "33_seller_farm_profile_sync.sql",
+  "34_live_tv_channels.sql",
+  "35_seller_tv_channels.sql",
+  "36_lock_client_writes.sql",
 ];
 
 export { CHAIN_FILES };

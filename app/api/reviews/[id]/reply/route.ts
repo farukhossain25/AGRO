@@ -93,7 +93,7 @@ export async function POST(req: Request, ctx: Ctx) {
       kind: "system",
       title: "আপনার রিভিউতে সেলার উত্তর দিয়েছেন",
       body: text.slice(0, 120),
-      link: `/account/reviews`,
+      link: `/account/orders`,
       meta: { reviewId: id },
       push: true,
     }).catch(() => undefined);

@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import type { TablesInsert } from "@/lib/database.types";
 import { fail, handleError, limitGuard, ok, requireUser, created } from "@/lib/api";
 import { normaliseAccessCode, generateAccessCode } from "@/lib/stream-auth";
-import { getPremiumSettings } from "@/lib/premium";
+import { getPremiumSettings, grantPremiumProfile } from "@/lib/premium";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +44,18 @@ export async function POST(req: Request) {
     const now = new Date();
     const expires = new Date(now.getTime() + days * 86_400_000);
 
+    /* Claim the card BEFORE granting anything. Checking `status` above and
+       marking it used afterwards let two simultaneous requests both redeem it. */
+    const { data: claimed, error: claimError } = await client
+      .from("access_codes")
+      .update({ status: "used", user_id: user.id, used_at: now.toISOString() })
+      .eq("id", row.id)
+      .eq("status", "unused")
+      .select("id")
+      .maybeSingle();
+    if (claimError) throw claimError;
+    if (!claimed) return fail("এই কোডটি আর ব্যবহারযোগ্য নয়", 409);
+
     const { data: sub, error: subError } = await client
       .from("user_subscriptions")
       .insert({
@@ -65,18 +77,18 @@ export async function POST(req: Request) {
       .select()
       .single();
 
-    if (subError) throw subError;
+    if (subError) {
+      // nothing was granted, so hand the card back
+      await client
+        .from("access_codes")
+        .update({ status: "unused", user_id: null, used_at: null })
+        .eq("id", row.id);
+      throw subError;
+    }
 
-    await client
-      .from("access_codes")
-      .update({ status: "used", user_id: user.id, used_at: now.toISOString(), subscription_id: sub.id })
-      .eq("id", row.id);
+    await client.from("access_codes").update({ subscription_id: sub.id }).eq("id", row.id);
 
-    await client
-      .from("profiles")
-      .update({ role: "premium", premium_until: expires.toISOString() })
-      .eq("id", user.id)
-      .neq("role", "admin");
+    await grantPremiumProfile(user.id, expires);
 
     return created({ subscription: sub, expiresAt: expires.toISOString(), days });
   } catch (error) {
