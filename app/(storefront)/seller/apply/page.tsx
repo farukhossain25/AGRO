@@ -3,7 +3,6 @@ import Link from "next/link";
 import { BadgeCheck, Banknote, Camera, TrendingUp } from "lucide-react";
 import { currentUser } from "@/lib/api";
 import { getSellerByUser } from "@/lib/sellers";
-import { listFarms } from "@/lib/farms";
 import { SellerApplyForm } from "@/components/seller/apply-form";
 import { alternatesFor } from "@/lib/seo";
 
@@ -18,7 +17,6 @@ export const metadata: Metadata = {
 export default async function SellerApplyPage() {
   const user = await currentUser().catch(() => null);
   const existing = user ? await getSellerByUser(user.id).catch(() => null) : null;
-  const farms = await listFarms({});
 
   return (
     <div className="container-x max-w-4xl py-10 sm:py-14">
@@ -78,7 +76,6 @@ export default async function SellerApplyPage() {
         <SellerApplyForm
           defaultPhone={user.phone ?? ""}
           defaultEmail={user.email ?? ""}
-          farms={farms.map((f) => ({ id: f.id, name_bn: f.name_bn, district: f.district }))}
         />
       )}
 

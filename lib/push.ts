@@ -16,6 +16,8 @@
      VAPID_SUBJECT=mailto:hello@bishwasagro.com
    ========================================================================== */
 
+import { checkUpstreamUrl } from "./upstream-guard";
+
 export type PushSubscriptionJSON = {
   endpoint: string;
   keys: { p256dh: string; auth: string };
@@ -192,7 +194,11 @@ export async function sendPushToSubscription(
 
     const body = await encryptPayload(sub, payload);
 
+    /* Rows saved before the subscribe route validated them. */
+    if (!checkUpstreamUrl(sub.endpoint).ok) return false;
+
     const res = await fetch(sub.endpoint, {
+      redirect: "manual",
       method: "POST",
       headers: {
         Authorization: auth,

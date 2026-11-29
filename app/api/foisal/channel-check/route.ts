@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { handleError, ok, requirePermission } from "@/lib/api";
 import { checkUpstreamUrl } from "@/lib/upstream-guard";
+import { safeFetch } from "@/lib/safe-fetch";
 import { classifyPlaylistText } from "@/lib/camera-cloud";
 
 export const dynamic = "force-dynamic";
@@ -66,13 +67,13 @@ export async function POST(req: Request) {
       }
 
       let res: Response;
+      let finalHopUrl = current;
       try {
-        res = await fetch(gate.url, {
+        ({ response: res, finalUrl: finalHopUrl } = await safeFetch(gate.url.toString(), {
           headers: { "user-agent": "BiswasAgro-Playlist/1.0" },
           cache: "no-store",
-          redirect: "follow",
           signal: AbortSignal.timeout(HOP_TIMEOUT_MS),
-        });
+        }));
       } catch (error) {
         report.error = `সংযোগ ব্যর্থ (${(error as Error).name})`;
         hops.push(report);
@@ -91,7 +92,7 @@ export async function POST(req: Request) {
       const text = (await res.text()).slice(0, 512 * 1024);
       report.bytes = text.length;
 
-      const verdict = classifyPlaylistText(text, current.replace(/[^/]*$/, ""));
+      const verdict = classifyPlaylistText(text, finalHopUrl.replace(/[^/]*$/, ""));
       report.kind = verdict.kind;
 
       if (verdict.kind === "master" || verdict.kind === "media") {

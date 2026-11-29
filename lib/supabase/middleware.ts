@@ -102,8 +102,9 @@ export async function updateSession(
 
   let role: UserRole = "customer";
   try {
-    const { data } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
-    role = normalizeRole((data as { role?: string } | null)?.role);
+    const { data } = await supabase.from("profiles").select("role, is_active").eq("id", user.id).maybeSingle();
+    const row = data as { role?: string; is_active?: boolean | null } | null;
+    role = row?.is_active === false ? "customer" : normalizeRole(row?.role);
   } catch {
     /* unknown role ⇒ customer (fail closed) */
   }

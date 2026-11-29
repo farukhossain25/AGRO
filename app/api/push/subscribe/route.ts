@@ -1,3 +1,4 @@
+import { checkUpstreamUrl } from "@/lib/upstream-guard";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { created, fail, handleError, limitGuard, requireUser } from "@/lib/api";
@@ -5,7 +6,8 @@ import { created, fail, handleError, limitGuard, requireUser } from "@/lib/api";
 export const dynamic = "force-dynamic";
 
 const schema = z.object({
-  endpoint: z.string().url(),
+  /* The server POSTs to this address, so it must be a public https host. */
+  endpoint: z.string().url().max(1000).refine((v) => checkUpstreamUrl(v).ok, "অ্যাড্রেস সঠিক নয়"),
   keys: z.object({
     p256dh: z.string().min(10),
     auth: z.string().min(5),

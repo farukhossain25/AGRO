@@ -69,6 +69,12 @@ async function handle(req: Request, segments: string[]) {
     return NextResponse.json({ ok: false, message: "স্ট্রিম সার্ভার রুট পাওয়া যায়নি" }, { status: 502 });
   }
 
+  /* Each sub-path piece must be a plain file name. `..` would climb out of
+     this camera's folder on the media server and into another camera's. */
+  if (segments.slice(2).some((s) => s === "." || s === ".." || /[\/\\%?#]/.test(s))) {
+    return NextResponse.json({ ok: false, message: "ঠিকানা সঠিক নয়" }, { status: 400 });
+  }
+
   // Forward the sub-path (index.m3u8, segment-3.ts, …) but never the ?t= token.
   const tail = segments.slice(2).join("/");
   let target = origin;

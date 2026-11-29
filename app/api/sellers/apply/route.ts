@@ -54,6 +54,17 @@ export async function POST(req: Request) {
     const baseSlug = slugifyAscii(data.name_bn, "seller");
     const slug = existing?.slug ?? `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`;
 
+    /* Never take a farm id from the browser: linking to somebody else's farm
+       exposed its cameras and let the applicant change its page. Only a farm
+       this account already owns is linked. */
+    const { data: ownFarm, error: ownFarmError } = await client
+      .from("farms")
+      .select("id")
+      .eq("owner_user_id", user.id)
+      .order("created_at")
+      .limit(1);
+    if (ownFarmError) throw ownFarmError;
+
     const payload: TablesInsert<"sellers"> = {
       user_id: user.id,
       slug,
@@ -69,7 +80,7 @@ export async function POST(req: Request) {
       payout_number: data.payout_number,
       bank_name: data.bank_name || null,
       bank_account: data.bank_account || null,
-      farm_id: data.farm_id ?? null,
+      farm_id: ownFarm?.[0]?.id ?? null,
       commission_percent: settings.default_commission_percent,
       status: settings.auto_approve ? "approved" : "pending",
       rejection_reason: null,

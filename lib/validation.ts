@@ -165,7 +165,6 @@ export const sellerApplySchema = z.object({
   payout_number: z.string().trim().min(6, "পেমেন্ট নম্বর দিন").max(40),
   bank_name: z.string().trim().max(80).optional().or(z.literal("")),
   bank_account: z.string().trim().max(40).optional().or(z.literal("")),
-  farm_id: z.string().uuid().optional().nullable(),
 });
 
 export const sellerProductSchema = z.object({
