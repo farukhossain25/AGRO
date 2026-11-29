@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { created, fail, handleError, limitGuard, requireUser } from "@/lib/api";
 import { getSellerByUser } from "@/lib/sellers";
 import { ensureSellerFarm } from "@/lib/seller-farm";
+import { checkUpstreamUrl } from "@/lib/upstream-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +63,8 @@ export async function POST(req: Request) {
     }
 
     const data = schema.parse(await req.json());
+    const target = checkUpstreamUrl(data.stream_url);
+    if (!target.ok) return fail(target.reason, 422);
 
     const farm = await ensureSellerFarm(seller);
     if (!farm) return fail("খামার তৈরি করা যাচ্ছে না — একটু পরে আবার চেষ্টা করুন", 503);

@@ -570,7 +570,8 @@ async function walletBalances(q: string | null) {
     .limit(100);
 
   if (q && q.trim()) {
-    const term = q.trim();
+    /* commas and brackets would rewrite the PostgREST or() filter */
+    const term = q.trim().replace(/[(),%*]/g, " ").trim();
     const digits = normalizePhone(term);
     query = query.or(`full_name.ilike.%${term}%,phone.eq.${digits},email.ilike.%${term}%`);
   }
@@ -743,6 +744,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ resour
     const raw = (await req.json()) as Record<string, unknown>;
     const id = raw.id;
     if (typeof id !== "string") return fail("আইডি দিন", 422);
+
+    /* "wallet" maps to the profiles table for READING balances only. A generic
+       update here could set any column — including `role`. */
+    if (resource === "wallet" || resource === "coupon-audiences") {
+      return fail("এই রিসোর্স এভাবে বদলানো যায় না", 405);
+    }
 
     const parsed = schema.parse(raw);
     const patch = normalise(resource, parsed);

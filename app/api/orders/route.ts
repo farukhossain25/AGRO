@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { clientKey, created, currentUser, fail, handleError, rateLimit, tooMany } from "@/lib/api";
 import { checkoutSchema } from "@/lib/validation";
 import { createOrder } from "@/lib/orders";
+import { rememberOrder } from "@/lib/order-access";
 import { notify, notifyAdmins } from "@/lib/notify";
 import { ADMIN_BASE } from "@/lib/paths";
 
@@ -76,6 +77,9 @@ export async function POST(req: Request) {
       );
     }
     await Promise.allSettled(notifyTasks);
+
+    /* Lets this browser (guest or not) open its own confirmation page. */
+    await rememberOrder(order.order_no).catch(() => {});
 
     return created({
       order_no: order.order_no,

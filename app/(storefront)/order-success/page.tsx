@@ -3,6 +3,7 @@ import { defaultStoreSettings, getStoreSettings } from "@/lib/site-settings";
 import Link from "next/link";
 import { CheckCircle2, Package, Phone, Truck } from "lucide-react";
 import { getOrderByNo } from "@/lib/data";
+import { canViewOrder } from "@/lib/order-access";
 import { formatDateBn, money } from "@/lib/format";
 import { orderStatusSteps } from "@/lib/site";
 
@@ -20,7 +21,9 @@ export default async function OrderSuccessPage({
   searchParams: Promise<{ order?: string; paid?: string }>;
 }) {
   const { order: orderNo } = await searchParams;
-  const order = orderNo ? await getOrderByNo(orderNo).catch(() => null) : null;
+  const found = orderNo ? await getOrderByNo(orderNo).catch(() => null) : null;
+  /* An order number is guessable — details only for the person who placed it. */
+  const order = found && (await canViewOrder(found)) ? found : null;
   const store = await getStoreSettings().catch(() => defaultStoreSettings);
 
   return (
@@ -155,8 +158,8 @@ export default async function OrderSuccessPage({
           </div>
         ) : (
           <div className="card mt-7 p-6 text-center text-[13px] text-sand-100/55">
-            অর্ডার নম্বরটি খুঁজে পাওয়া যায়নি।{" "}
-            <Link href="/track" className="text-leaf-300 hover:underline">ট্র্যাকিং পেজে</Link> অর্ডার নম্বর দিয়ে খুঁজুন।
+            অর্ডারের বিস্তারিত এখানে দেখানো যাচ্ছে না।{" "}
+            <Link href="/track" className="text-leaf-300 hover:underline">ট্র্যাকিং পেজে</Link> অর্ডার নম্বর ও মোবাইল নম্বর দিয়ে খুঁজুন।
           </div>
         )}
 

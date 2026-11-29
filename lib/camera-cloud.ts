@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { checkUpstreamUrl as checkDirectUpstream } from "./upstream-guard";
+import { safeFetch } from "./safe-fetch";
 
 /* ==========================================================================
    Camera cloud bridge — play a seller's camera without any server of ours
@@ -433,20 +434,19 @@ function safeJoin(value: string, base: string): string | null {
   }
 }
 
-async function fetchPlaylistText(url: string): Promise<string> {
+async function fetchPlaylistText(url: string): Promise<{ text: string; finalUrl: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(new Error("playlist read timed out")), 6000);
   try {
-    const res = await fetch(url, {
+    const { response: res, finalUrl } = await safeFetch(url, {
       signal: controller.signal,
-      redirect: "follow",
       cache: "no-store",
       headers: { "user-agent": "BiswasAgro-Playlist/1.0" },
     });
     if (!res.ok) throw new CloudError(`চ্যানেল তালিকা পড়া যায়নি (${res.status})`, "upstream");
     const length = Number(res.headers.get("content-length") ?? 0);
     if (length > M3U_LIMIT_BYTES) throw new CloudError("চ্যানেল তালিকা খুব বড়", "upstream");
-    return (await res.text()).slice(0, M3U_LIMIT_BYTES);
+    return { text: (await res.text()).slice(0, M3U_LIMIT_BYTES), finalUrl };
   } catch (error) {
     if (error instanceof CloudError) throw error;
     throw new CloudError("চ্যানেল তালিকা লোড হয়নি — লিংক ও ইন্টারনেট দেখুন", "upstream");
@@ -476,8 +476,8 @@ export async function resolvePlaylistUrl(raw: string): Promise<string> {
     const check = checkDirectUpstream(current);
     if (!check.ok) throw new CloudError(check.reason, "device");
 
-    const text = await fetchPlaylistText(current);
-    const { kind, next } = classifyPlaylist(text, current.replace(/[^/]*$/, ""));
+    const { text, finalUrl } = await fetchPlaylistText(current);
+    const { kind, next } = classifyPlaylist(text, finalUrl.replace(/[^/]*$/, ""));
 
     if (kind === "master" || kind === "media") return current;
     if (kind === "unknown") {

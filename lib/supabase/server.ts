@@ -127,6 +127,7 @@ type ProfileRow = {
   role: string | null;
   email: string | null;
   is_seller?: boolean | null;
+  is_active?: boolean | null;
 };
 
 /**
@@ -154,9 +155,12 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
     const supabase = await createServerSupabaseClient();
     const { data } = await supabase
       .from("profiles")
-      .select("id, full_name, phone, avatar_url, role, email, is_seller")
+      .select("id, full_name, phone, avatar_url, role, email, is_seller, is_active")
       .eq("id", user.id)
       .maybeSingle<ProfileRow>();
+
+    /* A suspended account is signed out, even while its old token is still valid. */
+    if (data?.is_active === false) return null;
 
     if (data) {
       return {

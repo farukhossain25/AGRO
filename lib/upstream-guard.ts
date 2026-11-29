@@ -73,6 +73,12 @@ function isPrivateIpv4(host: string): boolean {
 function isPrivateIpv6(host: string): boolean {
   const bare = host.replace(/^\[|\]$/g, "").toLowerCase();
   if (!bare.includes(":")) return false;
+  /* Allow-list, not block-list: `new URL()` rewrites ::ffff:127.0.0.1 into
+     ::ffff:7f00:1, so matching the dotted spelling never worked. Anything that
+     does not start inside 2000::/3 is refused. */
+  if (!/^[23][0-9a-f]{3}:/.test(bare)) return true;
+  /* 6to4 and Teredo wrap an IPv4 address inside a "public" v6 one. */
+  if (bare.startsWith("2002:") || bare.startsWith("2001:0:") || bare.startsWith("2001::")) return true;
   if (bare === "::" || bare === "::1") return true;
   if (bare.startsWith("fe80")) return true; // link-local
   if (bare.startsWith("fc") || bare.startsWith("fd")) return true; // unique-local
@@ -94,7 +100,9 @@ export function isPrivateHost(hostname: string): boolean {
   if (BLOCKED_EXACT.has(host)) return true;
   if (BLOCKED_SUFFIXES.some((suffix) => host.endsWith(suffix))) return true;
   if (isPrivateIpv4(host)) return true;
-  if (isPrivateIpv6(`[${host}]`)) return true;
+  /* `URL.hostname` keeps the brackets on an IPv6 literal. */
+  const bare = host.replace(/^\[|\]$/g, "");
+  if (isPrivateIpv6(bare)) return true;
   /* No dot and not an IP: a single-label name ("redis", "db", "metadata"). */
   if (!host.includes(".") && !host.includes(":")) return true;
   return false;

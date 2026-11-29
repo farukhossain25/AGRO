@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { currentUser, fail, ok } from "@/lib/api";
+import { currentUser, fail, ok, limitGuard } from "@/lib/api";
 import { signStreamToken, STREAM_TOKEN_TTL } from "@/lib/stream-auth";
 import { checkWatchRights } from "@/lib/watch-rights";
 
@@ -39,6 +39,10 @@ const schema = z.object({ cameraId: z.string().uuid() });
  * RTSP route uses, so the two cannot diverge again.
  */
 export async function POST(req: Request) {
+  /* Each token can occupy a viewer slot — one caller must not fill the cap. */
+  const guard = limitGuard(req, "cam-token", 40, 60_000);
+  if (guard) return guard;
+
   const body = await req.json().catch(() => null);
   const parsed = schema.safeParse(body);
   if (!parsed.success) return fail("ক্যামেরা আইডি সঠিক নয়");

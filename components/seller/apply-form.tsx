@@ -21,11 +21,9 @@ const PRODUCT_TYPES = [
 export function SellerApplyForm({
   defaultPhone,
   defaultEmail,
-  farms,
 }: {
   defaultPhone: string;
   defaultEmail: string;
-  farms: { id: string; name_bn: string; district: string }[];
 }) {
   const router = useRouter();
   const { success, error: errorToast } = useToast();
@@ -68,7 +66,6 @@ export function SellerApplyForm({
           payout_number: form.get("payout_number"),
           bank_name: form.get("bank_name") || "",
           bank_account: form.get("bank_account") || "",
-          farm_id: form.get("farm_id") || null,
         }),
       });
 
@@ -114,18 +111,6 @@ export function SellerApplyForm({
           <label className="label" htmlFor="nid">জাতীয় পরিচয়পত্র নম্বর</label>
           <input id="nid" name="nid" className="input" placeholder="১০–১৭ ডিজিট" inputMode="numeric" />
           <FieldError message={errors.nid} />
-        </div>
-
-        <div>
-          <label className="label" htmlFor="farm_id">কোন খামারের সাথে যুক্ত? (ঐচ্ছিক)</label>
-          <select id="farm_id" name="farm_id" className="input">
-            <option value="">— নেই, নতুন খামার —</option>
-            {farms.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name_bn} ({f.district})
-              </option>
-            ))}
-          </select>
         </div>
 
         <div>

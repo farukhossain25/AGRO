@@ -105,17 +105,18 @@ export async function GET(req: Request, ctx: { params: Promise<{ path?: string[]
     const playlistCheck = checkUpstreamUrl(resolved.url);
     if (!playlistCheck.ok) return fail(playlistCheck.reason, 403);
 
-    const upstream = await fetch(playlistCheck.url, {
+    const { safeFetch } = await import("@/lib/safe-fetch");
+    const fetched = await safeFetch(playlistCheck.url.toString(), {
       headers: { "user-agent": "BiswasAgro-CamProxy/1.0" },
       cache: "no-store",
-      redirect: "follow",
       signal: AbortSignal.timeout(12_000),
     }).catch(() => null);
+    const upstream = fetched?.response;
 
-    if (!upstream?.ok) return fail("ক্যামেরাটি এখন লাইভ দিচ্ছে না", 404);
+    if (!fetched || !upstream?.ok) return fail("ক্যামেরাটি এখন লাইভ দিচ্ছে না", 404);
 
     const text = await upstream.text();
-    const base = resolved.url.replace(/[^/]*$/, "");
+    const base = fetched.finalUrl.replace(/[^/]*$/, "");
     /** Every segment URL carries its own origin, pinned in the path. That is
      *  the allowlist: a segment is only fetched from the same host the playlist
      *  itself came from. Vendors rotate CDN hosts between playlists, so a
@@ -207,17 +208,23 @@ export async function GET(req: Request, ctx: { params: Promise<{ path?: string[]
   const allowed = checkUpstreamUrl(target.toString());
   if (!allowed.ok) return fail(allowed.reason, 403);
 
-  const upstream = await fetch(allowed.url, {
+  const { safeFetch } = await import("@/lib/safe-fetch");
+  const fetchedSegment = await safeFetch(allowed.url.toString(), {
     headers: { "user-agent": "BiswasAgro-CamProxy/1.0" },
     cache: "no-store",
     /* A stalled segment must not hold a viewer's connection open forever —
        the same pathology lib/read-deadline.ts fixed for page renders. */
     signal: AbortSignal.timeout(15_000),
   }).catch(() => null);
+  const upstream = fetchedSegment?.response;
 
-  if (!upstream?.ok) return fail("সেগমেন্ট লোড হয়নি", 502);
+  if (!fetchedSegment || !upstream?.ok) return fail("সেগমেন্ট লোড হয়নি", 502);
 
   const headers = new Headers();
+  /* Somebody else's bytes served from OUR origin: whatever they claim to be,
+     the browser must never run them as a page. */
+  headers.set("x-content-type-options", "nosniff");
+  headers.set("content-security-policy", "default-src 'none'; sandbox");
   /* ⚠️ THE CONTENT-TYPE DECIDES WHETHER hls.js PARSES AT ALL.
      A segment route can also be asked for a NESTED PLAYLIST — an IPTV channel
      often points at another .m3u8 (the deshitv case), and the browser then
@@ -253,7 +260,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ path?: string[]
           cameraId,
           abs
         )}&t=${token}`;
-      const base = absolute.replace(/[^/]*$/, "");
+      const base = fetchedSegment.finalUrl.replace(/[^/]*$/, "");
       try {
         return new NextResponse(rewritePlaylistUris(body, base, pin), {
           status: 200,
@@ -271,7 +278,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ path?: string[]
        so plainly instead; the player shows the message rather than spinning. */
     return fail("স্ট্রিম সার্ভার প্লেলিস্টের বদলে অন্য কিছু পাঠিয়েছে — চ্যানেলটি সম্ভবত বন্ধ", 502);
   } else if (upstreamType) {
-    headers.set("content-type", upstreamType);
+    const media = /^(video|audio)\/|^application\/(mp4|octet-stream)/i.test(upstreamType);
+    headers.set("content-type", media ? upstreamType : "application/octet-stream");
   }
 
   const length = upstream.headers.get("content-length");

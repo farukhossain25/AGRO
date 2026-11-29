@@ -126,6 +126,7 @@ const CHAIN_FILES = [
   "34_live_tv_channels.sql",
   "35_seller_tv_channels.sql",
   "36_lock_client_writes.sql",
+  "37_lock_cameras_and_leftovers.sql",
 ];
 
 export { CHAIN_FILES };

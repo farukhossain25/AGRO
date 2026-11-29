@@ -10,6 +10,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { getOrderByNo } from "@/lib/data";
+import { canViewOrder } from "@/lib/order-access";
 import { getMethodByCode } from "@/lib/payment-methods";
 import { money } from "@/lib/format";
 import { PaymentInstructions } from "@/components/payment/payment-instructions";
@@ -62,6 +63,8 @@ export default async function PaymentPage({
   const order = orderNo ? await getOrderByNo(orderNo).catch(() => null) : null;
   const sub = subNo ? await getSubscription(subNo).catch(() => null) : null;
 
+  /* The phone number is only pre-filled for whoever placed the order. */
+  const ownOrder = order ? await canViewOrder(order) : false;
   const target = order ?? sub;
   const isCod = method.kind === "cod";
   const alreadyPaid =
@@ -216,7 +219,7 @@ export default async function PaymentPage({
                 methodName={method.name_bn}
                 requiresTrx={method.requires_trx}
                 requiresSender={method.requires_sender}
-                phone={order?.phone ?? undefined}
+                phone={ownOrder ? order?.phone : undefined}
               />
             ) : null}
 
