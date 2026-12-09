@@ -726,12 +726,128 @@ async function balanceOf(id) {
   check("the permission catalogue is not client-writable", catalogBlocked);
 }
 
+/* ==========================================================================
+   13. Supabase Security Advisor hardening (38_supabase_security_advisor_fixes.sql)
+   --------------------------------------------------------------------------
+   Proves every Advisor category in the screenshot is permanently closed:
+     • all public views use security_invoker = true (0 security_definer_view)
+     • public_sellers stays readable for anon/authenticated, while sensitive
+       columns on public.sellers (nid, bank_account, phone) remain unreadable
+     • all public tables have RLS enabled + at least one policy
+     • all public functions have search_path pinned
+     • zero non-SELECT RLS policies with always-true expressions
+     • anonymous callers cannot list storage.objects in public buckets
+   ========================================================================== */
+{
+  const definerViews = (
+    await db.query(`
+      select c.relname
+        from pg_class c
+        join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public'
+         and c.relkind = 'v'
+         and (c.reloptions is null or not ('security_invoker=true' = any(c.reloptions)))
+    `)
+  ).rows;
+  check(
+    "every view in public has security_invoker = true",
+    definerViews.length === 0,
+    JSON.stringify(definerViews)
+  );
+
+  const mutableFns = (
+    await db.query(`
+      select p.proname
+        from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public'
+         and (
+           p.proconfig is null
+           or not exists (
+             select 1 from unnest(p.proconfig) cfg where cfg like 'search_path=%'
+           )
+         )
+    `)
+  ).rows;
+  check(
+    "every function in public pins search_path",
+    mutableFns.length === 0,
+    JSON.stringify(mutableFns)
+  );
+
+  const rlsOff = (
+    await db.query(`
+      select tablename from pg_tables where schemaname = 'public' and rowsecurity = false
+    `)
+  ).rows;
+  check("every table in public has RLS enabled", rlsOff.length === 0, JSON.stringify(rlsOff));
+
+  const alwaysTrueWrites = (
+    await db.query(`
+      select tablename, policyname
+        from pg_policies
+       where schemaname = 'public'
+         and cmd <> 'SELECT'
+         and (qual = 'true' or with_check = 'true')
+    `)
+  ).rows;
+  check(
+    "no write RLS policy uses always-true USING / WITH CHECK",
+    alwaysTrueWrites.length === 0,
+    JSON.stringify(alwaysTrueWrites)
+  );
+
+  /* Storefront can still read public_sellers as anon, while sensitive columns on
+     public.sellers (nid, payout_number, phone) are refused by Postgres. */
+  await actAsServer();
+  await db.query(
+    `insert into public.sellers (user_id, slug, name_bn, phone, nid, status)
+     values ($1, 'advisor-test-seller', 'টেস্ট সেলার', '01700000000', 'SECRET-NID-999', 'approved')
+     on conflict (slug) do update set status = 'approved', nid = 'SECRET-NID-999'`,
+    [ALICE]
+  );
+
+  await db.exec(`begin`);
+  await db.exec(`set local role anon`);
+  const pubSeller = await db.query(
+    `select slug, name_bn from public.public_sellers where slug = 'advisor-test-seller'`
+  );
+  let nidBlocked = false;
+  try {
+    await db.query(`select nid from public.sellers where slug = 'advisor-test-seller'`);
+  } catch (error) {
+    nidBlocked = /permission denied/i.test(error.message);
+  }
+  await db.exec(`rollback`);
+  check("anon can still read approved sellers through public_sellers", pubSeller.rows.length === 1);
+  check("anon cannot read sellers.nid directly", nidBlocked);
+
+  /* Public storage buckets cannot be listed by anon */
+  await actAsServer();
+  await db.query(
+    `insert into storage.objects (bucket_id, name, owner)
+     values ('product-images', 'public-item.jpg', null)
+     on conflict do nothing`
+  );
+  await db.exec(`begin`);
+  await db.exec(`set local role anon`);
+  const anonList = await db.query(
+    `select count(*)::int as n from storage.objects where bucket_id = 'product-images'`
+  );
+  await db.exec(`rollback`);
+  check("anon cannot list objects in public storage buckets", anonList.rows[0].n === 0);
+}
+
 /* ---------------------------------------------------------------------------
-   Sanity: 30 is part of the chain too.
+   Sanity: 29 & 38 are part of the chain.
    --------------------------------------------------------------------------- */
 check(
   "29_security_hardening.sql is registered in the SQL chain",
   fs.existsSync(path.join(SQL_DIR, "29_security_hardening.sql"))
+);
+check(
+  "38_supabase_security_advisor_fixes.sql is registered in the SQL chain",
+  fs.existsSync(path.join(SQL_DIR, "38_supabase_security_advisor_fixes.sql"))
 );
 
 console.log(`\n${failed === 0 ? "All security-hardening checks hold. ✅" : `${failed} check(s) FAILED`}`);

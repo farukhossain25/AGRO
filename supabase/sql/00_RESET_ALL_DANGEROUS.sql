@@ -129,6 +129,8 @@ end $$;
 --    bucket, use Supabase Dashboard → Storage.
 -- ---------------------------------------------------------------------------
 drop policy if exists "public image read" on storage.objects;
+drop policy if exists "users read own public images" on storage.objects;
+drop policy if exists "staff read storage objects" on storage.objects;
 drop policy if exists "owners and admins upload images" on storage.objects;
 drop policy if exists "owners and admins update images" on storage.objects;
 drop policy if exists "owners and admins delete images" on storage.objects;

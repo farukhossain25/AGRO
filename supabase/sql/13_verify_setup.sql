@@ -143,13 +143,23 @@ from expected_triggers e
 union all
 
 -- 6) storage buckets --------------------------------------------------------
+--    All app buckets must exist; `complaint-photos` is intentionally PRIVATE
+--    (migration 29), while the remaining 9 buckets are PUBLIC.
 select
   'STORAGE',
   e.name,
   case when b.id is null then 'FAIL'
-       else 'PASS' end,
+       when e.name = 'complaint-photos' then
+         case when not b.public then 'PASS' else 'FAIL' end
+       else
+         case when b.public then 'PASS' else 'FAIL' end
+  end,
   case when b.id is null then 'bucket নেই — 09_storage_buckets_and_policies.sql চালান'
-       else case when b.public then 'public' else 'PUBLIC হওয়া উচিত!' end end
+       when e.name = 'complaint-photos' then
+         case when not b.public then 'private ✓' else 'PRIVATE হওয়া উচিত! (29_security_hardening.sql)' end
+       else
+         case when b.public then 'public ✓' else 'PUBLIC হওয়া উচিত!' end
+  end
 from expected_buckets e
 left join storage.buckets b on b.id = e.name
 
@@ -226,6 +236,62 @@ union all select 'SECURITY', 'complaint-photos is private',
   case when coalesce((select public from storage.buckets where id='complaint-photos'), true)
        then 'FAIL' else 'PASS' end,
   '29_security_hardening.sql §7'
+
+union all select 'SECURITY', 'no security_definer views in public',
+  case when exists (
+    select 1
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public'
+       and c.relkind = 'v'
+       and (
+         c.reloptions is null
+         or not ('security_invoker=true' = any(c.reloptions))
+       )
+  ) then 'FAIL' else 'PASS' end,
+  '38_supabase_security_advisor_fixes.sql §1'
+
+union all select 'SECURITY', 'all public tables have RLS enabled',
+  case when exists (
+    select 1 from pg_tables where schemaname = 'public' and rowsecurity = false
+  ) then 'FAIL' else 'PASS' end,
+  '38_supabase_security_advisor_fixes.sql §2'
+
+union all select 'SECURITY', 'all public functions pin search_path',
+  case when exists (
+    select 1
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and (
+         p.proconfig is null
+         or not exists (
+           select 1 from unnest(p.proconfig) cfg where cfg like 'search_path=%'
+         )
+       )
+  ) then 'FAIL' else 'PASS' end,
+  '38_supabase_security_advisor_fixes.sql §3'
+
+union all select 'SECURITY', 'no always-true write RLS policies',
+  case when exists (
+    select 1
+      from pg_policies
+     where schemaname = 'public'
+       and cmd <> 'SELECT'
+       and (qual = 'true' or with_check = 'true')
+  ) then 'FAIL' else 'PASS' end,
+  '38_supabase_security_advisor_fixes.sql §4'
+
+union all select 'SECURITY', 'public storage buckets disallow anonymous listing',
+  case when exists (
+    select 1
+      from pg_policies
+     where schemaname = 'storage'
+       and tablename = 'objects'
+       and cmd = 'SELECT'
+       and ('anon' = any(roles) or 'public' = any(roles))
+  ) then 'FAIL' else 'PASS' end,
+  '38_supabase_security_advisor_fixes.sql §5'
 
 union all
 

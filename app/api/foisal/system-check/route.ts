@@ -459,16 +459,22 @@ export async function GET() {
     for (const bucket of BUCKETS) {
       const present = bucketNames.has(bucket);
       const isPrivate = privates.has(bucket);
+      const shouldBePrivate = bucket === "complaint-photos";
+      const okBucket = present && (shouldBePrivate ? isPrivate : !isPrivate);
       checks.push({
         id: `storage:bucket:${bucket}`,
         label: `বাকেট — ${bucket}`,
         group: "storage",
-        status: present && !isPrivate ? "pass" : "fail",
+        status: okBucket ? "pass" : "fail",
         detail: !present
           ? "বাকেট নেই — 09_storage_buckets_and_policies.sql চালান"
-          : isPrivate
-            ? "PUBLIC হওয়া উচিত!"
-            : "public ✓",
+          : shouldBePrivate
+            ? isPrivate
+              ? "private ✓"
+              : "PRIVATE হওয়া উচিত! — 29_security_hardening.sql চালান"
+            : isPrivate
+              ? "PUBLIC হওয়া উচিত!"
+              : "public ✓",
       });
     }
   } catch (error) {
