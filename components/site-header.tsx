@@ -126,22 +126,25 @@ export function SiteHeader({
                 ) : null}
               </div>
 
-              {nav.slice(0, 5).map((item) => {
-                const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`rounded-full px-3.5 py-2 text-[13.5px] font-medium transition ${
-                      active
-                        ? "text-neu-accent-strong"
-                        : "text-neu-muted hover:bg-white/50 hover:text-neu-ink"
-                    }`}
-                  >
-                    {t(item.labelBn, item.labelEn)}
-                  </Link>
-                );
-              })}
+              {nav
+                .filter((item) => item.href !== "/categories")
+                .slice(0, 4)
+                .map((item) => {
+                  const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={`rounded-full px-3.5 py-2 text-[13.5px] font-medium transition ${
+                        active
+                          ? "text-neu-accent-strong"
+                          : "text-neu-muted hover:bg-white/50 hover:text-neu-ink"
+                      }`}
+                    >
+                      {t(item.labelBn, item.labelEn)}
+                    </Link>
+                  );
+                })}
             </nav>
 
             {/* Desktop search — with live suggestions (see components/shop/search-box) */}
