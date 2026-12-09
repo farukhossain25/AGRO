@@ -62,6 +62,25 @@
 --        policies on any of these tables present in `public`, clearing all 14
 --        Info suggestions while keeping client access completely locked.
 --
+--   7. [WARNING] Public / Signed-In Users Can Execute SECURITY DEFINER Function
+--      (lints 0028 `anon_security_definer_function_executable` &
+--             0029 `authenticated_security_definer_function_executable`)
+--      → Converted RLS policy helper functions (`has_role`, `is_admin`,
+--        `is_staff`, `is_seller`, `is_my_seller`) from `SECURITY DEFINER` to
+--        `SECURITY INVOKER`, and revoked `PUBLIC` & `anon` execute while
+--        granting `EXECUTE` only to `authenticated, service_role`.
+--        (Safe and recursion-free because `profiles` and `sellers` base own-row
+--        SELECT policies use `id = auth.uid()` / `user_id = auth.uid()` and
+--        `authenticated` holds SELECT on those columns.)
+--      → Revoked `EXECUTE` from `PUBLIC`, `anon`, and `authenticated` (leaving
+--        only `service_role` + function owner) on EVERY remaining `SECURITY
+--        DEFINER` function in `public` (all trigger functions and server-only
+--        RPC helpers like `coupon_allows_user`, `recalc_product_rating`,
+--        `role_permissions_effective`, `sync_product_images`, etc.).
+--      → Result: ZERO `SECURITY DEFINER` functions in `public` remain callable
+--        by `PUBLIC`, `anon`, or `authenticated` — eliminating all 36 database
+--        function warnings in one pass!
+--
 -- SAFE TO RUN MORE THAN ONCE (Idempotent)
 --   Does NOT delete any orders, users, products, payments, or uploaded files.
 -- ============================================================================
@@ -351,3 +370,85 @@ begin
     end if;
   end loop;
 end $$;
+
+
+-- ============================================================================
+-- 6. SECURITY DEFINER FUNCTIONS — eliminate 0028 & 0029 Advisor warnings
+-- ============================================================================
+-- Why Security Advisor warned (`Public Can Execute SECURITY DEFINER` /
+-- `Signed-In Users Can Execute SECURITY DEFINER`):
+--   Postgres grants `EXECUTE` to `PUBLIC` by default on every new function in
+--   `public`. Supabase's linter flags every `SECURITY DEFINER` function in
+--   `public` where `anon` (lint 0028) or `authenticated` (lint 0029) holds
+--   `EXECUTE` (directly or via `PUBLIC`), including trigger functions and
+--   internal helpers!
+--
+-- Part A: Convert RLS policy helpers (`has_role`, `is_admin`, `is_staff`,
+--   `is_seller`, `is_my_seller`) to `SECURITY INVOKER`, revoke `PUBLIC`/`anon`,
+--   and grant `EXECUTE` only to `authenticated, service_role`.
+--   Why `SECURITY INVOKER` works cleanly without recursion:
+--     • `profiles` has `"read own profile"` (`id = auth.uid()`) and
+--       `authenticated` has SELECT on `profiles(id, role, is_active)`.
+--       When `has_role(...)` queries `profiles where id = auth.uid()`,
+--       Postgres ORs permissive policies; for the caller's own row,
+--       `id = auth.uid()` evaluates true without needing privilege bypass,
+--       and zero other users' rows match `id = auth.uid()`.
+--     • `sellers` has `"read own seller row"` (`user_id = auth.uid()`) and
+--       `authenticated` has SELECT on `sellers(id, user_id, status)`.
+--       So `is_my_seller(p_seller)` and `is_seller()` also work identically
+--       under `SECURITY INVOKER`!
+-- Ensure `authenticated` has USAGE on `auth` (always present on hosted Supabase,
+-- included explicitly so local/PGlite harnesses mirror production privileges).
+grant usage on schema auth to authenticated, service_role;
+do $$
+declare
+  fn_sig text;
+begin
+  foreach fn_sig in array array[
+    'public.has_role(text[])',
+    'public.is_admin()',
+    'public.is_staff()',
+    'public.is_seller()',
+    'public.is_my_seller(uuid)'
+  ] loop
+    if to_regprocedure(fn_sig) is not null then
+      execute format('alter function %s security invoker set search_path = public, pg_temp', fn_sig);
+      execute format('revoke all on function %s from public, anon', fn_sig);
+      execute format('grant execute on function %s to authenticated, service_role', fn_sig);
+    end if;
+  end loop;
+end $$;
+
+-- Part B: Lock down EVERY remaining `SECURITY DEFINER` function in `public`.
+--   All trigger functions (`handle_new_user`, `guard_profile_role`,
+--   `notify_admins_on_new_order`, `notify_seller_on_new_sub_order`,
+--   `on_order_delivered`, `support_touch_chat`, `trg_product_images_sync`,
+--   `trg_review_photos_sync`, `trg_reviews_recalc`, etc.) and server-only RPCs
+--   (`coupon_allows_user`, `recalc_product_rating`, `role_permissions_effective`,
+--   `sync_product_images`, `place_order`, `wallet_apply`, etc.) are NEVER
+--   called directly from the browser via `anon` or `authenticated`.
+--   (Postgres fires triggers regardless of whether the table writer holds
+--   `EXECUTE` on the trigger function.)
+do $$
+declare
+  fn record;
+begin
+  for fn in
+    select p.oid::regprocedure as sig
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.prosecdef = true
+  loop
+    execute format('revoke all on function %s from public, anon, authenticated', fn.sig);
+    execute format('grant execute on function %s to service_role', fn.sig);
+  end loop;
+
+  -- Preserve explicit execute for Supabase Auth's internal role on the
+  -- `auth.users` signup trigger function when running on hosted Supabase.
+  if exists (select 1 from pg_roles where rolname = 'supabase_auth_admin')
+     and to_regprocedure('public.handle_new_user()') is not null then
+    grant execute on function public.handle_new_user() to supabase_auth_admin;
+  end if;
+end $$;
+

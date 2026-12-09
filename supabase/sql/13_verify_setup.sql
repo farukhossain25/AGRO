@@ -293,6 +293,21 @@ union all select 'SECURITY', 'public storage buckets disallow anonymous listing'
   ) then 'FAIL' else 'PASS' end,
   '38_supabase_security_advisor_fixes.sql §5'
 
+union all select 'SECURITY', 'no client-executable SECURITY DEFINER functions',
+  case when exists (
+    select 1
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.prosecdef = true
+       and (
+         has_function_privilege('public', p.oid, 'EXECUTE')
+         or has_function_privilege('anon', p.oid, 'EXECUTE')
+         or has_function_privilege('authenticated', p.oid, 'EXECUTE')
+       )
+  ) then 'FAIL' else 'PASS' end,
+  '38_supabase_security_advisor_fixes.sql §6'
+
 union all
 
 -- 10) seed row counts (optional, so INFO/WARN only) ------------------------

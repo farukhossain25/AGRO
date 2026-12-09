@@ -836,6 +836,49 @@ async function balanceOf(id) {
   );
   await db.exec(`rollback`);
   check("anon cannot list objects in public storage buckets", anonList.rows[0].n === 0);
+
+  /* Zero SECURITY DEFINER functions in public are executable by PUBLIC, anon, or authenticated */
+  await actAsServer();
+  const exposedSecDef = (
+    await db.query(`
+      select p.proname
+        from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public'
+         and p.prosecdef = true
+         and (
+           has_function_privilege('public', p.oid, 'EXECUTE')
+           or has_function_privilege('anon', p.oid, 'EXECUTE')
+           or has_function_privilege('authenticated', p.oid, 'EXECUTE')
+         )
+    `)
+  ).rows;
+  check(
+    "zero SECURITY DEFINER functions in public are executable by public/anon/authenticated",
+    exposedSecDef.length === 0,
+    JSON.stringify(exposedSecDef)
+  );
+
+  /* Verify RLS policies using SECURITY INVOKER helpers (is_admin, is_staff, is_my_seller)
+     and SECURITY DEFINER triggers (guard_profile_role) still work cleanly for authenticated users! */
+  await actAs(ALICE);
+  const aliceSelf = await db.query(`select id from public.profiles where id = $1`, [ALICE]);
+
+  await actAs(ADMIN);
+  await db.exec(`begin`);
+  await db.exec(`set local role authenticated`);
+  const adminProfiles = await db.query(`select count(*)::int as n from public.profiles`);
+  await db.exec(`rollback`);
+
+  await actAsServer();
+  check(
+    "authenticated user can still read own profile via RLS",
+    aliceSelf.rows.length === 1
+  );
+  check(
+    "admin can read all profiles via SECURITY INVOKER is_admin() without recursion",
+    adminProfiles.rows[0].n >= 3
+  );
 }
 
 /* ---------------------------------------------------------------------------
