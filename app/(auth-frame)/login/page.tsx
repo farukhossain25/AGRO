@@ -86,130 +86,127 @@ export default function LoginPage() {
       {/* Full-bleed on purpose: this page is the only thing on screen, so it
           fills the viewport instead of floating inside a bordered card. On
           phones the form gets the whole column; on ≥lg the brand panel takes
-          the left half. `dvh` (not `vh`) so mobile browser chrome does not push
-          the submit button below the fold. */}
-      <div className="relative grid min-h-dvh w-full lg:grid-cols-[1.06fr_0.94fr]">
-        <div className="auth-rise grid w-full lg:min-h-dvh">
-          {/* ── brand panel (desktop) ─────────────────────────────────── */}
-          <aside className="relative hidden overflow-hidden lg:block">
-            <Image
-              src={heroSrc}
-              alt="বিশ্বাস এগ্রোর খামারে টাটকা শাকসবজি"
-              fill
-              priority
-              sizes="(min-width: 1024px) 54vw, 100vw"
-              className="auth-kenburns object-cover"
-            />
+          the left half and the form panel takes the right half side-by-side. */}
+      <div className="auth-rise relative grid min-h-dvh w-full lg:grid-cols-[1.06fr_0.94fr]">
+        {/* ── brand panel (desktop) ─────────────────────────────────── */}
+        <aside className="relative hidden overflow-hidden lg:flex lg:min-h-dvh lg:flex-col">
+          <Image
+            src={heroSrc}
+            alt="বিশ্বাস এগ্রোর খামারে টাটকা শাকসবজি"
+            fill
+            priority
+            sizes="(min-width: 1024px) 54vw, 100vw"
+            className="auth-kenburns object-cover"
+          />
 
-            {/* dark-green wash → white type always passes AA */}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#04120a] via-[#04120a]/78 to-[#04120a]/30" />
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_12%,rgba(47,143,102,0.5),transparent_58%)]" />
+          {/* dark-green wash → white type always passes AA */}
+          <div className="absolute inset-0 bg-gradient-to-t from-[#04120a] via-[#04120a]/78 to-[#04120a]/30" />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_12%,rgba(47,143,102,0.5),transparent_58%)]" />
 
-            {/* travelling highlight across the photo */}
-            <div className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/[0.07] to-transparent auth-sweep" />
+          {/* travelling highlight across the photo */}
+          <div className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/[0.07] to-transparent auth-sweep" />
 
-            {/* floating leaves */}
-            <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-              {leaves.map((leaf, i) => (
-                <span
-                  key={i}
-                  className="auth-leaf absolute"
-                  style={{
-                    left: leaf.left,
-                    bottom: leaf.bottom,
-                    width: leaf.size,
-                    height: leaf.size * 1.5,
-                    borderRadius: "60% 0 60% 0",
-                    background: "linear-gradient(140deg, rgba(134,239,172,0.65), rgba(31,122,77,0.35))",
-                    boxShadow: "0 0 12px rgba(95,206,150,0.25)",
-                    ["--dur" as string]: leaf.dur,
-                    ["--d" as string]: leaf.delay,
-                    ["--dx" as string]: leaf.dx,
-                    ["--rot" as string]: leaf.rot,
-                    ["--o" as string]: String(leaf.o),
-                  }}
-                />
-              ))}
-            </div>
+          {/* floating leaves */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+            {leaves.map((leaf, i) => (
+              <span
+                key={i}
+                className="auth-leaf absolute"
+                style={{
+                  left: leaf.left,
+                  bottom: leaf.bottom,
+                  width: leaf.size,
+                  height: leaf.size * 1.5,
+                  borderRadius: "60% 0 60% 0",
+                  background: "linear-gradient(140deg, rgba(134,239,172,0.65), rgba(31,122,77,0.35))",
+                  boxShadow: "0 0 12px rgba(95,206,150,0.25)",
+                  ["--dur" as string]: leaf.dur,
+                  ["--d" as string]: leaf.delay,
+                  ["--dx" as string]: leaf.dx,
+                  ["--rot" as string]: leaf.rot,
+                  ["--o" as string]: String(leaf.o),
+                }}
+              />
+            ))}
+          </div>
 
-            <div className="relative flex h-full flex-col justify-between gap-8 p-9 xl:p-11">
-              <Link href="/" className="auth-rise group inline-flex items-center gap-2.5" style={{ ["--d" as string]: "40ms" }}>
-                <span className="relative grid h-11 w-11 place-items-center rounded-2xl bg-white/15 text-white ring-1 ring-white/25 backdrop-blur transition-transform duration-300 group-hover:-rotate-6">
-                  <Sprout className="h-5 w-5" />
-                </span>
-                <span className="text-[17px] font-bold tracking-tight text-white">বিশ্বাস এগ্রো</span>
-              </Link>
+          <div className="relative flex flex-1 flex-col justify-between gap-6 p-8 xl:gap-8 xl:p-11">
+            <Link href="/" className="auth-rise group inline-flex w-fit items-center gap-2.5" style={{ ["--d" as string]: "40ms" }}>
+              <span className="relative grid h-11 w-11 place-items-center rounded-2xl bg-white/15 text-white ring-1 ring-white/25 backdrop-blur transition-transform duration-300 group-hover:-rotate-6">
+                <Sprout className="h-5 w-5" />
+              </span>
+              <span className="text-[17px] font-bold tracking-tight text-white">বিশ্বাস এগ্রো</span>
+            </Link>
 
-              <div>
-                <span
-                  className="auth-rise inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/12 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur"
-                  style={{ ["--d" as string]: "90ms" }}
-                >
-                  <Leaf className="h-3.5 w-3.5" /> ১০০% খাঁটি · ল্যাব টেস্টেড
-                </span>
+            <div className="max-w-lg">
+              <span
+                className="auth-rise inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/12 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur"
+                style={{ ["--d" as string]: "90ms" }}
+              >
+                <Leaf className="h-3.5 w-3.5" /> ১০০% খাঁটি · ল্যাব টেস্টেড
+              </span>
 
-                <p
-                  className="auth-rise mt-5 max-w-[20ch] text-[30px] font-bold leading-[1.32] tracking-tight text-white drop-shadow-sm xl:text-[34px]"
-                  style={{ ["--d" as string]: "140ms" }}
-                >
-                  বিশুদ্ধতার আস্থায়,
-                  <br />
-                  খামার থেকে আপনার ঘরে
-                </p>
+              <p
+                className="auth-rise mt-4 max-w-[20ch] text-[28px] font-bold leading-[1.3] tracking-tight text-white drop-shadow-sm xl:mt-5 xl:text-[34px]"
+                style={{ ["--d" as string]: "140ms" }}
+              >
+                বিশুদ্ধতার আস্থায়,
+                <br />
+                খামার থেকে আপনার ঘরে
+              </p>
 
-                <div className="mt-6">
-                  <AuthStats />
-                </div>
-
-                <ul className="mt-6 space-y-3.5">
-                  {trustPoints.map(({ Icon, title, body }, i) => (
-                    <li
-                      key={title}
-                      className="auth-rise group flex gap-3"
-                      style={{ ["--d" as string]: `${600 + i * 110}ms` }}
-                    >
-                      <span className="auth-pulse mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/12 text-emerald-200 ring-1 ring-white/15 backdrop-blur transition-colors duration-300 group-hover:bg-white/20 group-hover:text-white">
-                        <Icon className="h-4 w-4" />
-                      </span>
-                      <span>
-                        <span className="block text-[13.5px] font-semibold text-white">{title}</span>
-                        <span className="mt-0.5 block max-w-[38ch] text-[12px] leading-relaxed text-white/60">
-                          {body}
-                        </span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="mt-6">
-                  <AuthQuote />
-                </div>
+              <div className="mt-5 xl:mt-6">
+                <AuthStats />
               </div>
 
-              <p className="auth-rise flex items-center gap-2 text-[11px] text-white/45" style={{ ["--d" as string]: "980ms" }}>
-                <span className="auth-pulse h-1.5 w-1.5 rounded-full bg-leaf-400" aria-hidden />
-                ঢাকার সাভার থেকে সারা বাংলাদেশে · ২৪–৪৮ ঘণ্টায় ডেলিভারি
-              </p>
-            </div>
-          </aside>
+              <ul className="mt-5 space-y-3 xl:mt-6 xl:space-y-3.5">
+                {trustPoints.map(({ Icon, title, body }, i) => (
+                  <li
+                    key={title}
+                    className="auth-rise group flex gap-3"
+                    style={{ ["--d" as string]: `${600 + i * 110}ms` }}
+                  >
+                    <span className="auth-pulse mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/12 text-emerald-200 ring-1 ring-white/15 backdrop-blur transition-colors duration-300 group-hover:bg-white/20 group-hover:text-white">
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <span>
+                      <span className="block text-[13.5px] font-semibold text-white">{title}</span>
+                      <span className="mt-0.5 block max-w-[38ch] text-[12px] leading-relaxed text-white/65">
+                        {body}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
 
-          {/* ── form panel ────────────────────────────────────────────── */}
-          {/* items-start, not items-center: centring a taller-than-viewport
-              form pushes its top above the fold, so a phone opened the page
-              mid-card. `justify-center` still centres it horizontally. */}
-          <section className="relative flex items-start justify-center bg-neu-surface/60 px-5 py-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-8 lg:items-center lg:py-10">
-            {/* soft glow behind the form, visible on mobile too */}
-            <div
-              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(31,122,77,0.16),transparent_65%)]"
-              aria-hidden
-            />
+              <div className="mt-5 xl:mt-6">
+                <AuthQuote />
+              </div>
+            </div>
+
+            <p className="auth-rise flex items-center gap-2 text-[11px] text-white/55" style={{ ["--d" as string]: "980ms" }}>
+              <span className="auth-pulse h-1.5 w-1.5 rounded-full bg-leaf-400" aria-hidden />
+              ঢাকার সাভার থেকে সারা বাংলাদেশে · ২৪–৪৮ ঘণ্টায় ডেলিভারি
+            </p>
+          </div>
+        </aside>
+
+        {/* ── form panel ────────────────────────────────────────────── */}
+        {/* items-start on mobile (so tall forms start at top), centered on ≥lg */}
+        <section className="relative flex min-h-dvh items-start justify-center bg-neu-surface/60 px-5 py-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-8 lg:items-center lg:px-10 lg:py-10">
+          {/* soft glow behind the form, visible on mobile too */}
+          <div
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(31,122,77,0.14),transparent_65%)]"
+            aria-hidden
+          />
+          <div className="relative w-full max-w-[464px] lg:rounded-3xl lg:border lg:border-white/80 lg:bg-neu-bg/90 lg:p-8 lg:shadow-neu xl:p-9">
             <Suspense
-              fallback={<div className="h-[560px] w-full max-w-[440px] animate-pulse rounded-xl bg-neu-sunken" />}
+              fallback={<div className="h-[520px] w-full animate-pulse rounded-2xl bg-neu-sunken" />}
             >
               <LoginForm />
             </Suspense>
-          </section>
-        </div>
+          </div>
+        </section>
       </div>
     </div>
   );
